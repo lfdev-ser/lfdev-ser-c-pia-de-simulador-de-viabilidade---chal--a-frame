@@ -51,6 +51,9 @@ interface ExpandedPDFExportButtonProps {
   totalCost: number;
   customMaterialsCost: number;
   foundationCost: number;
+  externalFinishCost?: number;
+  internalFinishCost?: number;
+  grayWallCost?: number;
   laborServices: Array<{
     name: string;
     quantity: number;
@@ -90,6 +93,9 @@ export default function ExpandedPDFExportButton({
   totalCost,
   customMaterialsCost,
   foundationCost,
+  externalFinishCost = 0,
+  internalFinishCost = 0,
+  grayWallCost = 0,
   laborServices,
   geoTechnicalData,
   foundation,
@@ -327,6 +333,9 @@ export default function ExpandedPDFExportButton({
         ['EPS + Acessórios', `R$ ${epsCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
         ['Iceflex (Revestimento)', `R$ ${iceflexCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
         ['ICFibra (Reforço)', `R$ ${icfibraCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
+        ['ICFlex externo', `R$ ${externalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
+        ['ICFlex interno', `R$ ${internalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
+        ['Parede cinza (EPS + concreto + aço + acabamentos)', `R$ ${grayWallCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
         ['Fundação', `R$ ${foundationCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
         ['Materiais Customizados', `R$ ${customMaterialsCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`],
       ];

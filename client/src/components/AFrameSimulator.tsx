@@ -46,11 +46,26 @@ interface SimulatorData {
 interface MaterialPrices {
   concretePerM3: number;
   steelPerKg: number;
-  epsPerForm: number; // Preco por forma de EPS (2 formas = 1 m² de parede)
+  epsPerForm: number; // Preço por forma EPS (2 formas = 1 m² de parede)
   accessories: number;
-  iceflex: number; // Preco por balde de Iceflex (18 KG) - rendimento ~7 m² por balde
-  icfibra: number; // Preco por rolo de ICFibra (50 m²) - reforco para Iceflex
-}
+  iceflex: number; // Compatibilidade: preço por balde antigo
+  icfibra: number; // Compatibilidade: preço por rolo antigo
+  icflexExternal: number;
+  icflexExternalUnitsPerM2: number;
+  icflexInternal: number;
+  icflexInternalUnitsPerM2: number;
+  icfibraPerMeter: number;
+  icfibraMetersPerM2: number;
+  icfibraTaxPercent: number;
+  icflexDatec: number;
+  icfbond: number;
+  aquaIcf: number;
+  aquaIcfTaxPercent: number;
+  icfixaAcIII: number;
+  icfixaUltra8in1: number;
+  icfixaAcIIIWhite: number;
+  icfixaPLWhite: number;
+} 
 
 interface SavedSimulation {
   id: string;
@@ -122,18 +137,34 @@ const VALIDATION_LIMITS = {
   },
 };
 
-const ICF_CONCRETE_PER_M2 = 0.10;
-const ICF_STEEL_PER_M2 = 4.0;
+const ICF_CONCRETE_PER_M2 = 0.072; // 72 litros = 0,072 m³ por m² de parede
+// Consumos técnicos informados pelo usuário: 72 L de concreto e aproximadamente 5 kg de aço por m² de parede.
+const ICF_STEEL_PER_M2 = 5.0;
 const ICF_EPS_PER_M2 = 0.13;
 const ICF_EPS_DENSITY = 22;
 
 const DEFAULT_PRICES: MaterialPrices = {
   concretePerM3: 500,
   steelPerKg: 6.0,
-  epsPerForm: 75.70, // R$ 75,70 por forma (2 formas = 1 m² = R$ 151,40)
+  epsPerForm: 75.70,
   accessories: 20,
-  iceflex: 0, // Preco por balde de Iceflex (18 KG) - rendimento ~7 m² por balde
-  icfibra: 0, // Preco por rolo de ICFibra (50 m²) - reforco para Iceflex
+  iceflex: 0,
+  icfibra: 0,
+  icflexExternal: 102.00,
+  icflexExternalUnitsPerM2: 1,
+  icflexInternal: 102.00,
+  icflexInternalUnitsPerM2: 1,
+  icfibraPerMeter: 6.20,
+  icfibraMetersPerM2: 0,
+  icfibraTaxPercent: 6.5,
+  icflexDatec: 69.00,
+  icfbond: 48.00,
+  aquaIcf: 434.00,
+  aquaIcfTaxPercent: 3.25,
+  icfixaAcIII: 24.90,
+  icfixaUltra8in1: 18.90,
+  icfixaAcIIIWhite: 35.00,
+  icfixaPLWhite: 28.90,
 };
 
 // Função de Validação de Dimensões
@@ -248,6 +279,21 @@ export default function AFrameSimulator() {
           accessories: parsed.accessories ?? DEFAULT_PRICES.accessories,
           iceflex: parsed.iceflex ?? DEFAULT_PRICES.iceflex,
           icfibra: parsed.icfibra ?? DEFAULT_PRICES.icfibra,
+          icflexExternal: parsed.icflexExternal ?? DEFAULT_PRICES.icflexExternal,
+          icflexExternalUnitsPerM2: parsed.icflexExternalUnitsPerM2 ?? DEFAULT_PRICES.icflexExternalUnitsPerM2,
+          icflexInternal: parsed.icflexInternal ?? DEFAULT_PRICES.icflexInternal,
+          icflexInternalUnitsPerM2: parsed.icflexInternalUnitsPerM2 ?? DEFAULT_PRICES.icflexInternalUnitsPerM2,
+          icfibraPerMeter: parsed.icfibraPerMeter ?? DEFAULT_PRICES.icfibraPerMeter,
+          icfibraMetersPerM2: parsed.icfibraMetersPerM2 ?? DEFAULT_PRICES.icfibraMetersPerM2,
+          icfibraTaxPercent: parsed.icfibraTaxPercent ?? DEFAULT_PRICES.icfibraTaxPercent,
+          icflexDatec: parsed.icflexDatec ?? DEFAULT_PRICES.icflexDatec,
+          icfbond: parsed.icfbond ?? DEFAULT_PRICES.icfbond,
+          aquaIcf: parsed.aquaIcf ?? DEFAULT_PRICES.aquaIcf,
+          aquaIcfTaxPercent: parsed.aquaIcfTaxPercent ?? DEFAULT_PRICES.aquaIcfTaxPercent,
+          icfixaAcIII: parsed.icfixaAcIII ?? DEFAULT_PRICES.icfixaAcIII,
+          icfixaUltra8in1: parsed.icfixaUltra8in1 ?? DEFAULT_PRICES.icfixaUltra8in1,
+          icfixaAcIIIWhite: parsed.icfixaAcIIIWhite ?? DEFAULT_PRICES.icfixaAcIIIWhite,
+          icfixaPLWhite: parsed.icfixaPLWhite ?? DEFAULT_PRICES.icfixaPLWhite,
         };
       }
       return DEFAULT_PRICES;
@@ -445,10 +491,14 @@ export default function AFrameSimulator() {
     const iceflexCost1 = iceflexBaldesNeeded1 * prices.iceflex;
     const icfibraRolosNeeded1 = Math.ceil(data1.wallArea / 50);
     const icfibraCost1 = icfibraRolosNeeded1 * prices.icfibra;
+    const externalFinishCost1 = data1.wallArea * prices.icflexExternal * prices.icflexExternalUnitsPerM2;
+    const internalFinishCost1 = data1.wallArea * prices.icflexInternal * prices.icflexInternalUnitsPerM2;
+    const icfibraFinishCost1 = data1.wallArea * prices.icfibraMetersPerM2 * prices.icfibraPerMeter * (1 + prices.icfibraTaxPercent / 100);
+    const grayWallCost1 = concreteCost1 + steelCost1 + epsCost1 + externalFinishCost1 + internalFinishCost1 + icfibraFinishCost1;
     const laborCost1 = laborServices.reduce((sum, service) => sum + (service.quantity * service.unitPrice), 0);
     const customMaterialsCost1 = customMaterials.reduce((sum, material) => sum + (material.quantity * material.unitPrice), 0);
     const foundationCost1 = foundation ? foundation.totalCost : 0;
-    const totalCost1 = concreteCost1 + steelCost1 + epsCost1 + accessoriesCost1 + iceflexCost1 + icfibraCost1 + laborCost1 + customMaterialsCost1 + foundationCost1;
+    const totalCost1 = grayWallCost1 + accessoriesCost1 + iceflexCost1 + icfibraCost1 + laborCost1 + customMaterialsCost1 + foundationCost1;
 
     const costs1 = {
       concreteCost: concreteCost1,
@@ -463,8 +513,8 @@ export default function AFrameSimulator() {
       iceflexBaldesNeeded: iceflexBaldesNeeded1,
       icfibraRolosNeeded: icfibraRolosNeeded1,
       totalCost: totalCost1,
-      icfTotalCost: concreteCost1 + steelCost1 + epsCost1 + accessoriesCost1 + iceflexCost1 + icfibraCost1,
-      costPerM2: data1.wallArea > 0 ? Math.round(((concreteCost1 + steelCost1 + epsCost1 + accessoriesCost1 + iceflexCost1 + icfibraCost1) / data1.wallArea) * 100) / 100 : 0,
+      icfTotalCost: concreteCost1 + steelCost1 + epsCost1 + accessoriesCost1 + iceflexCost1 + icfibraCost1 + externalFinishCost1 + internalFinishCost1 + icfibraFinishCost1,
+      costPerM2: data1.wallArea > 0 ? Math.round((grayWallCost1 / data1.wallArea) * 100) / 100 : 0,
       costPerM2WithLabor: data1.wallArea > 0 ? Math.round((totalCost1 / data1.wallArea) * 100) / 100 : 0,
       laborCostPerM2: data1.wallArea > 0 ? Math.round((laborCost1 / data1.wallArea) * 100) / 100 : 0,
     };
@@ -515,10 +565,14 @@ export default function AFrameSimulator() {
     const iceflexCost2 = iceflexBaldesNeeded2 * prices.iceflex;
     const icfibraRolosNeeded2 = Math.ceil(data2.wallArea / 50);
     const icfibraCost2 = icfibraRolosNeeded2 * prices.icfibra;
+    const externalFinishCost2 = data2.wallArea * prices.icflexExternal * prices.icflexExternalUnitsPerM2;
+    const internalFinishCost2 = data2.wallArea * prices.icflexInternal * prices.icflexInternalUnitsPerM2;
+    const icfibraFinishCost2 = data2.wallArea * prices.icfibraMetersPerM2 * prices.icfibraPerMeter * (1 + prices.icfibraTaxPercent / 100);
+    const grayWallCost2 = concreteCost2 + steelCost2 + epsCost2 + externalFinishCost2 + internalFinishCost2 + icfibraFinishCost2;
     const laborCost2 = laborServices.reduce((sum, service) => sum + (service.quantity * service.unitPrice), 0);
     const customMaterialsCost2 = customMaterials.reduce((sum, material) => sum + (material.quantity * material.unitPrice), 0);
     const foundationCost2 = foundation ? foundation.totalCost : 0;
-    const totalCost2 = concreteCost2 + steelCost2 + epsCost2 + accessoriesCost2 + iceflexCost2 + icfibraCost2 + laborCost2 + customMaterialsCost2 + foundationCost2;
+    const totalCost2 = grayWallCost2 + accessoriesCost2 + iceflexCost2 + icfibraCost2 + laborCost2 + customMaterialsCost2 + foundationCost2;
 
     const costs2 = {
       concreteCost: concreteCost2,
@@ -533,8 +587,8 @@ export default function AFrameSimulator() {
       iceflexBaldesNeeded: iceflexBaldesNeeded2,
       icfibraRolosNeeded: icfibraRolosNeeded2,
       totalCost: totalCost2,
-      icfTotalCost: concreteCost2 + steelCost2 + epsCost2 + accessoriesCost2 + iceflexCost2 + icfibraCost2,
-      costPerM2: data2.wallArea > 0 ? Math.round(((concreteCost2 + steelCost2 + epsCost2 + accessoriesCost2 + iceflexCost2 + icfibraCost2) / data2.wallArea) * 100) / 100 : 0,
+      icfTotalCost: concreteCost2 + steelCost2 + epsCost2 + accessoriesCost2 + iceflexCost2 + icfibraCost2 + externalFinishCost2 + internalFinishCost2 + icfibraFinishCost2,
+      costPerM2: data2.wallArea > 0 ? Math.round((grayWallCost2 / data2.wallArea) * 100) / 100 : 0,
       costPerM2WithLabor: data2.wallArea > 0 ? Math.round((totalCost2 / data2.wallArea) * 100) / 100 : 0,
       laborCostPerM2: data2.wallArea > 0 ? Math.round((laborCost2 / data2.wallArea) * 100) / 100 : 0,
     };
@@ -623,9 +677,16 @@ export default function AFrameSimulator() {
     const iceflexBaldesNeeded = Math.ceil(data.wallArea / 7);
     const iceflexCost = iceflexBaldesNeeded * prices.iceflex;
     
-    // ICFibra: 1 rolo cobre 50 m²
+    // Acabamentos dos dois lados: consumo configurável, sem inventar rendimento.
+    const externalFinishCost = data.wallArea * prices.icflexExternal * prices.icflexExternalUnitsPerM2;
+    const internalFinishCost = data.wallArea * prices.icflexInternal * prices.icflexInternalUnitsPerM2;
+    const icfibraEffectivePrice = prices.icfibraPerMeter * (1 + prices.icfibraTaxPercent / 100);
+    const icfibraMetersNeeded = data.wallArea * prices.icfibraMetersPerM2;
+    const icfibraFinishCost = icfibraMetersNeeded * icfibraEffectivePrice;
+
+    // Compatibilidade com o cadastro antigo de ICFibra em rolo.
     const icfibraRolosNeeded = Math.ceil(data.wallArea / 50);
-    const icfibraCost = icfibraRolosNeeded * prices.icfibra;
+    const legacyIcfibraCost = icfibraRolosNeeded * prices.icfibra;
     
     // Cálculo de mão de obra
     const laborCost = laborServices.reduce((sum, service) => sum + (service.quantity * service.unitPrice), 0);
@@ -636,16 +697,16 @@ export default function AFrameSimulator() {
     // Cálculo de fundação
     const foundationCost = foundation ? foundation.totalCost : 0;
     
-    // Custo total de ICF (estrutura + acabamento)
-    // Inclui: Concreto + Aço + EPS + Acessórios + Iceflex + ICFibra
-    const icfTotalCost = concreteCost + steelCost + epsCost + accessoriesCost + iceflexCost + icfibraCost;
+    // Custo total de ICF e acabamento para o orçamento geral.
+    const icfTotalCost = concreteCost + steelCost + epsCost + accessoriesCost + iceflexCost + legacyIcfibraCost + externalFinishCost + internalFinishCost + icfibraFinishCost;
     
     // Custo total incluindo mão de obra, materiais customizáveis e fundação
     const totalCost = icfTotalCost + laborCost + customMaterialsCost + foundationCost;
     
-    // Cálculo correto do custo por m² de parede (apenas componentes ICF)
-    // Inclui: concreto + aço + EPS + acessórios + Iceflex + ICFibra
-    const costPerM2ICF = data.wallArea > 0 ? Math.round((icfTotalCost / data.wallArea) * 100) / 100 : 0;
+    // Obra cinza por m²: somente EPS, concreto, aço e acabamento dos dois lados.
+    // Produtos complementares não entram aqui sem consumo por m² explicitamente configurado.
+    const grayWallCost = concreteCost + steelCost + epsCost + externalFinishCost + internalFinishCost + icfibraFinishCost;
+    const costPerM2ICF = data.wallArea > 0 ? Math.round((grayWallCost / data.wallArea) * 100) / 100 : 0;
     
     // Cálculo do custo por m² de parede com mão de obra (quando preenchida)
     const laborCostPerM2 = data.wallArea > 0 ? Math.round((laborCost / data.wallArea) * 100) / 100 : 0;
@@ -659,7 +720,11 @@ export default function AFrameSimulator() {
       epsCost,
       accessoriesCost,
       iceflexCost,
-      icfibraCost,
+      icfibraCost: legacyIcfibraCost + icfibraFinishCost,
+      externalFinishCost,
+      internalFinishCost,
+      icfibraFinishCost,
+      grayWallCost,
       laborCost,
       customMaterialsCost,
       foundationCost,
@@ -1138,6 +1203,18 @@ export default function AFrameSimulator() {
                   <p className="text-2xl font-bold text-[#15803d]">{costs.icfibraRolosNeeded} rolos</p>
                   <p className="text-xs text-[#6b6b6b] mt-1">(50 m² cada - 1m × 50m)</p>
                 </div>
+
+                <div className="bg-[#ecfdf5] border border-[#bbf7d0] p-4 rounded-lg">
+                  <p className="text-xs text-[#166534] mb-1">Acabamento externo — ICFlex Verde</p>
+                  <p className="text-xl font-bold text-[#15803d]">R$ {costs.externalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                  <p className="text-xs text-[#166534] mt-1">{prices.icflexExternalUnitsPerM2.toFixed(2)} un/m² configurado</p>
+                </div>
+
+                <div className="bg-[#fff7ed] border border-[#fed7aa] p-4 rounded-lg">
+                  <p className="text-xs text-[#9a3412] mb-1">Acabamento interno — ICFlex Laranja</p>
+                  <p className="text-xl font-bold text-[#c2410c]">R$ {costs.internalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                  <p className="text-xs text-[#9a3412] mt-1">{prices.icflexInternalUnitsPerM2.toFixed(2)} un/m² configurado</p>
+                </div>
               </div>
 
               {/* Divider */}
@@ -1167,12 +1244,27 @@ export default function AFrameSimulator() {
                   <p className="text-sm text-[#6b6b6b]">ICFibra (Reforço)</p>
                   <p className="font-bold text-[#15803d]">R$ {costs.icfibraCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                 </div>
+                <div className="flex justify-between items-center p-3 bg-[#ecfdf5] rounded-lg">
+                  <p className="text-sm text-[#166534]">ICFlex externo</p>
+                  <p className="font-bold text-[#15803d]">R$ {costs.externalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                </div>
+                <div className="flex justify-between items-center p-3 bg-[#fff7ed] rounded-lg">
+                  <p className="text-sm text-[#9a3412]">ICFlex interno</p>
+                  <p className="font-bold text-[#c2410c]">R$ {costs.internalFinishCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                </div>
+                <div className="flex justify-between items-center p-4 bg-[#1f6f43] rounded-lg">
+                  <div>
+                    <p className="font-bold text-white">Parede cinza — EPS + concreto + aço + acabamentos</p>
+                    <p className="text-xs text-white/80">Sem mão de obra, fundação ou materiais customizados</p>
+                  </div>
+                  <p className="text-2xl font-bold text-white">R$ {costs.grayWallCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                </div>
                 <div className="flex justify-between items-center p-4 bg-gradient-to-r from-[#15803d] to-[#2d5016] rounded-lg">
                   <p className="font-bold text-white">Total de Materiais</p>
                   <p className="text-2xl font-bold text-white">R$ {costs.totalCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                 </div>
                 <div className="flex justify-between items-center p-3 bg-[#fef3c7] rounded-lg">
-                  <p className="text-sm text-[#92400e] font-semibold">Custo por m² de parede</p>
+                  <p className="text-sm text-[#92400e] font-semibold">Custo por m² de parede cinza</p>
                   <p className="font-bold text-[#92400e]">R$ {costs.costPerM2.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
               </div>
@@ -1286,6 +1378,9 @@ export default function AFrameSimulator() {
             totalCost={costs.totalCost}
             customMaterialsCost={costs.customMaterialsCost || 0}
             foundationCost={costs.foundationCost || 0}
+            externalFinishCost={costs.externalFinishCost}
+            internalFinishCost={costs.internalFinishCost}
+            grayWallCost={costs.grayWallCost}
             laborServices={laborServices.map(s => ({
               name: s.name,
               quantity: s.quantity,
