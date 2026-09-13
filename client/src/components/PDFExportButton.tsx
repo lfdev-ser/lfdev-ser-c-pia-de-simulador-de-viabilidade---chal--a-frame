@@ -29,6 +29,9 @@ interface PDFExportButtonProps {
   icfibraCost: number;
   laborCost: number;
   totalCost: number;
+  obraCinzaCost?: number;
+  obraCinzaCostPerM2?: number;
+  finishingProductsCost?: number;
   laborServices: Array<{
     name: string;
     quantity: number;
@@ -64,6 +67,9 @@ export default function PDFExportButton({
   icfibraCost,
   laborCost,
   totalCost,
+  obraCinzaCost,
+  obraCinzaCostPerM2,
+  finishingProductsCost,
   laborServices,
 }: PDFExportButtonProps) {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -303,14 +309,19 @@ export default function PDFExportButton({
       pdf.text(('ORÇAMENTO TOTAL:') as any, margin + 2, yPosition + 1);
       const totalBudget = 'R$ ' + totalCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
       pdf.text((totalBudget) as any, margin + 80, yPosition + 1);
-      yPosition += 12;
+      yPosition += 8;
+      pdf.setFontSize(8);
+      pdf.setFont(undefined as any, 'italic');
+      pdf.setTextColor(220, 250, 220);
+      pdf.text(('* Preço de custo ao expert, sem frete e impostos inclusos.') as any, margin + 2, yPosition);
+      yPosition += 10;
 
       // Custo por m²
       pdf.setFontSize(10);
       pdf.setTextColor(100, 100, 100);
-      pdf.text(('Custo por m² de parede:') as any, margin, yPosition);
+      pdf.text(('Obra cinza — custo por m² de parede:') as any, margin, yPosition);
       pdf.setTextColor(0, 0, 0);
-      const costPerM2 = wallArea > 0 ? totalCost / wallArea : 0;
+      const costPerM2 = obraCinzaCostPerM2 ?? (wallArea > 0 ? (obraCinzaCost ?? totalCost) / wallArea : 0);
       const costPerM2Text = `R$ ${costPerM2.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
       pdf.text((costPerM2Text || '') as any, margin + 80, yPosition);
       yPosition += 8;
